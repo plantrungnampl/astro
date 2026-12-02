@@ -885,8 +885,11 @@ function checkPublicConflict({
 	// Compute the relative path by comparing URL hrefs directly to avoid
 	// fileURLToPath issues with encoded characters like %2F.
 	const relativePath = outFile.href.slice(outRoot.href.length);
-	const publicFileUrl = new URL(relativePath, publicDir);
-	if (nodeFs.existsSync(publicFileUrl)) {
+	const relativeDir = relativePath.slice(0, relativePath.lastIndexOf('/') + 1);
+	if (
+		publicDirExists(publicDir, relativeDir) &&
+		nodeFs.existsSync(new URL(relativePath, publicDir))
+	) {
 		logger.warn(
 			'build',
 			`Skipping ${route.component} because a file with the same name exists in the public folder: ${relativePath}`,
@@ -894,4 +897,32 @@ function checkPublicConflict({
 		return true;
 	}
 	return false;
+}
+
+// Keyed by the build's resolved `publicDir` URL, so each build starts with an empty cache.
+const publicDirExistence = new WeakMap<URL, Map<string, boolean>>();
+
+/**
+ * Whether `relativeDir` (`''` or a `/`-terminated path) exists in `publicDir`.
+ * A directory whose parent is missing is missing too, so each distinct directory
+ * costs at most one filesystem check per build instead of one check per page.
+ */
+function publicDirExists(publicDir: URL, relativeDir: string): boolean {
+	let cache = publicDirExistence.get(publicDir);
+	if (!cache) {
+		cache = new Map();
+		publicDirExistence.set(publicDir, cache);
+	}
+	let exists = cache.get(relativeDir);
+	if (exists === undefined) {
+		const parentDir = relativeDir.slice(
+			0,
+			relativeDir.lastIndexOf('/', relativeDir.length - 2) + 1,
+		);
+		exists =
+			(relativeDir === '' || publicDirExists(publicDir, parentDir)) &&
+			nodeFs.existsSync(new URL(relativeDir, publicDir));
+		cache.set(relativeDir, exists);
+	}
+	return exists;
 }

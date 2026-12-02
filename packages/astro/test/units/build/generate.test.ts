@@ -194,6 +194,38 @@ describe('renderPath()', () => {
 		assert.ok(warnings[0].includes('index.html'), 'warning should name the conflicting file');
 	});
 
+	it('detects nested public conflicts across pages of the same build', async () => {
+		const html = '<html><body>Page</body></html>';
+		const prerenderer = createMockPrerenderer({
+			'/blog/a': html,
+			'/blog/b': html,
+			'/docs/c': html,
+		});
+		const conflictOptions = await createStaticBuildOptions({
+			pages: { 'public/blog/b/index.html': '<html>public file</html>' },
+		});
+		const warnings: string[] = [];
+		(conflictOptions.logger as any).warn = (_label: string, msg: string) => warnings.push(msg);
+
+		const render = (pathname: string) =>
+			renderPath({
+				prerenderer,
+				pathname,
+				route: createRouteData({ route: pathname }),
+				options: conflictOptions,
+				logger: conflictOptions.logger,
+			});
+
+		assert.ok((await render('/blog/a')) !== null, '/blog/a has no public file');
+		assert.equal(await render('/blog/b'), null, '/blog/b conflicts with public/blog/b/index.html');
+		assert.ok((await render('/docs/c')) !== null, 'public/docs does not exist');
+		assert.equal(warnings.length, 1);
+		assert.ok(
+			warnings[0].includes('blog/b/index.html'),
+			'warning should name the conflicting file',
+		);
+	});
+
 	it('propagates renderer errors', async () => {
 		const prerenderer = createMockPrerenderer({});
 		prerenderer.render = async () => {
