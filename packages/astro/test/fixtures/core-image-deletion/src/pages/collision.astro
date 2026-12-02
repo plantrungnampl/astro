@@ -1,0 +1,11 @@
+---
+import { Image } from "astro:assets";
+import optimized from "../assets/collision/optimized/photo.jpg";
+---
+
+<Image id="optimized" src={optimized} alt="I'm only used for optimization" />
+<img id="client" alt="A client script sets my src to an identical image with the same file name" />
+<script>
+	import photo from "../assets/collision/client/photo.jpg";
+	document.getElementById("client")!.setAttribute("src", photo.src);
+</script>

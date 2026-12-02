@@ -55,6 +55,10 @@ describe('astro:assets - delete images that are unused', () => {
 			assert.ok(fixture.pathExists($('#duplicate-copy').attr('src')!));
 		});
 
+		it('should not delete an image a client script imports when an identical file with the same name is only used for optimization', async () => {
+			assert.equal((await fixture.glob('_astro/photo.*.jpg')).length, 1);
+		});
+
 		it('should generate images optimized in getStaticPaths', async () => {
 			const $ = cheerio.load(await fixture.readFile('/paths/one/index.html'));
 			const src = $('#from-paths').attr('src')!;

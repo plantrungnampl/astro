@@ -129,6 +129,9 @@ export default function assets({ fs, settings, sync, logger }: Options): vite.Pl
 	const referencedImages = new Set<string>();
 	const sharedImageFiles = new Map<string, Set<string>>();
 	const emittedImagesByEnvironment = new WeakMap<vite.Environment, Map<string, string>>();
+	// Shared by every environment, because the build moves their assets into one folder where
+	// the same file name is the same file.
+	const fsPathsByFileName = new Map<string, Set<string>>();
 	const api: AssetsPluginApi = {
 		markReferenced(fsPath) {
 			referencedImages.add(fsPath);
@@ -408,10 +411,10 @@ export default function assets({ fs, settings, sync, logger }: Options): vite.Pl
 			generateBundle() {
 				const emittedImages = emittedImagesByEnvironment.get(this.environment);
 				if (!emittedImages) return;
-				// The bundler writes source images with identical content to a single file, so an
-				// original kept for one source must also be kept for the others.
+				// The bundler writes source images with identical content to a single file, and identical
+				// images with the same name get the same file name in every environment, so an original
+				// kept for one source must also be kept for the others.
 				// See https://github.com/withastro/astro/issues/18820
-				const fsPathsByFileName = new Map<string, Set<string>>();
 				for (const [fsPath, handle] of emittedImages) {
 					const fileName = this.getFileName(handle);
 					let fsPaths = fsPathsByFileName.get(fileName);
